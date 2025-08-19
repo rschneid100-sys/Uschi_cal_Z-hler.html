@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Kalorien- & Nährwerte-Uschi</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb;
+    --ring:#22d3ee; --acc1:#a78bfa; --acc2:#f59e0b; --acc3:#10b981; --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+    background: radial-gradient(1000px 600px at 10% -10%, rgba(167,139,250,.25), transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, rgba(34,211,238,.18), transparent 60%),
+                var(--bg);
+    color:var(--text); padding:24px;
+  }
+  .app{max-width:1000px;margin:0 auto}
+  .title{
+    font-size:clamp(22px,4vw,34px); font-weight:800; letter-spacing:.5px;
+    display:flex;align-items:center;gap:12px;justify-content:center;
+  }
+  .pill{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(34,211,238,.12);color:#a5f3fc;border:1px solid rgba(34,211,238,.35)}
+  .grid{display:grid;gap:16px}
+  @media (min-width:900px){ .grid{grid-template-columns:1.2fr .8fr} }
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.00));
+    border:1px solid rgba(255,255,255,.08); backdrop-filter: blur(6px);
+    border-radius:18px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.25)
+  }
+  label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+  input{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12);
+    background:#0b1022; color:var(--text); outline:none;
+  }
+  input:focus{border-color:var(--ring); box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+  .row{display:grid;grid-template-columns:1fr 1fr; gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr; gap:12px}
+  .btns{display:flex; gap:10px; flex-wrap:wrap}
+  button{
+    border:none; border-radius:12px; padding:10px 14px; font-weight:600; cursor:pointer;
+    color:#0b1022; background:var(--ring);
+  }
+  .btn-secondary{background:var(--acc1); color:#0a0813}
+  .btn-muted{background:#1f2937; color:#cbd5e1}
+  .btn-danger{background:var(--danger); color:#fff}
+  .toolbar{display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-bottom:6px}
+  .toolbar .field{min-width:180px}
+  .badges{display:flex; gap:10px; flex-wrap:wrap}
+  .badge{
+    background:#0b1022; border:1px solid rgba(255,255,255,.08); border-radius:12px;
+    padding:10px 12px; display:flex; align-items:center; gap:8px; min-width:150px; justify-content:space-between
+  }
+  .kcal{color:#fde68a} .carb{color:#a7f3d0} .sugar{color:#a5f3fc}
+  table{width:100%; border-collapse:collapse; margin-top:8px}
+  th, td{padding:10px 8px; text-align:left; border-bottom:1px dashed rgba(255,255,255,.08)}
+  th{font-size:12px; color:var(--muted); font-weight:600}
+  tbody tr:hover{background:rgba(255,255,255,.03)}
+  .t-right{text-align:right}
+  .empty{color:var(--muted); text-align:center; padding:18px}
+  .footnote{color:var(--muted); font-size:12px; text-align:center; margin-top:14px}
+
+  /* --- Progress --- */
+  .goal-wrap{display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin-top:8px}
+  .progress{
+    width:100%; height:16px; background:#0b1022; border:1px solid rgba(255,255,255,.12);
+    border-radius:12px; overflow:hidden; position:relative;
+  }
+  .bar{
+    height:100%; width:0%;
+    background:linear-gradient(90deg, var(--acc3), var(--acc2));
+    transition:width .35s ease;
+  }
+  .bar.over{ background:linear-gradient(90deg, var(--danger), #fb923c); }
+  .progress-label{
+    display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:6px
+  }
+  .goal-inline{display:flex; gap:10px; align-items:center}
+  .goal-inline input{max-width:140px}
+  .mini-nav{display:flex; gap:8px; align-items:center}
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="title">
+      Kalorien- & Nährwerte-Uschi
+      <span class="pill">offline · lokal gespeichert</span>
+    </div>
+
+    <div class="grid">
+      <!-- Eingabe -->
+      <div class="card">
+        <div class="toolbar">
+          <div class="field" style="flex:1">
+            <label>Datum</label>
+            <div class="mini-nav">
+              <button class="btn-muted" id="prevDayBtn" title="Vortag">◀</button>
+              <input type="date" id="dateInput" />
+              <button class="btn-muted" id="nextDayBtn" title="Folgetag">▶</button>
+            </div>
+          </div>
+          <div class="field" style="flex:1">
+            <label>Monat filtern</label>
+            <input type="month" id="monthFilter" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Speise / Notiz</label>
+            <input type="text" id="foodInput" placeholder="z. B. Hähnchen mit Reis" />
+          </div>
+          <div>
+            <label>Kalorien (kcal)</label>
+            <input type="number" id="calInput" inputmode="numeric" placeholder="z. B. 650" />
+          </div>
+        </div>
+
+        <div class="row3" style="margin-top:12px">
+          <div>
+            <label>Kohlenhydrate (g)</label>
+            <input type="number" id="carbInput" inputmode="numeric" placeholder="z. B. 75" />
+          </div>
+          <div>
+            <label>Zucker (g)</label>
+            <input type="number" id="sugarInput" inputmode="numeric" placeholder="z. B. 18" />
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <div class="btns">
+              <button id="addBtn">Eintragen</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="btns" style="margin-top:10px">
+          <button class="btn-secondary" id="resetMonthBtn">Nur aktuellen Monat leeren</button>
+          <button class="btn-danger" id="resetAllBtn">Alle Daten löschen</button>
+          <button class="btn-muted" id="exportBtn" title="CSV Export">Export CSV</button>
+        </div>
+
+        <!-- Tagesziel -->
+        <div class="goal-wrap">
+          <div style="flex:1">
+            <label>Kalorien-Tagesziel</label>
+            <div class="goal-inline">
+              <input type="number" id="goalInput" min="0" step="10" placeholder="z. B. 2000" />
+              <button id="saveGoalBtn">Ziel speichern</button>
+              <button class="btn-muted" id="resetGoalBtn" title="Auf 2000 zurücksetzen">Standard</button>
+            </div>
+          </div>
+          <div style="flex:2; width:100%">
+            <label>Fortschritt (gewählter Tag)</label>
+            <div class="progress" aria-label="Kalorien-Fortschritt">
+              <div class="bar" id="progressBar"></div>
+            </div>
+            <div class="progress-label">
+              <span id="progressTextLeft">0 / 0 kcal</span>
+              <span id="progressTextRight">0% · Rest 0 kcal</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zusammenfassung -->
+      <div class="card">
+        <label>Zusammenfassung (gewählter Monat)</label>
+        <div class="badges" style="margin-top:6px">
+          <div class="badge"><span>Einträge</span><strong id="sumCount">0</strong></div>
+          <div class="badge"><span>Kalorien</span><strong class="kcal"><span id="sumKcal">0</span> kcal</strong></div>
+          <div class="badge"><span>Kohlenhydrate</span><strong class="carb"><span id="sumCarb">0</span> g</strong></div>
+          <div class="badge"><span>Zucker</span><strong class="sugar"><span id="sumSugar">0</span> g</strong></div>
+        </div>
+        <div class="badges" style="margin-top:10px">
+          <div class="badge"><span>Tagesdurchschnitt</span><strong><span id="avgKcal">0</span> kcal</strong></div>
+          <div class="badge"><span>Ø KH / Tag</span><strong><span id="avgCarb">0</span> g</strong></div>
+          <div class="badge"><span>Ø Zucker / Tag</span><strong><span id="avgSugar">0</span> g</strong></div>
+        </div>
+        <p class="footnote">Tipp: Wähle oben Datum/Monat – alles passt sich automatisch an.</p>
+      </div>
+    </div>
+
+    <!-- Tabelle -->
+    <div class="card" style="margin-top:16px">
+      <label>Einträge</label>
+      <table>
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Speise</th>
+            <th class="t-right">Kalorien</th>
+            <th class="t-right">KH (g)</th>
+            <th class="t-right">Zucker (g)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="6" class="empty">Noch keine Einträge.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="footnote">Deine Daten bleiben im Browser (LocalStorage). Kein Konto, keine Cloud.</p>
+  </div>
+
+<script>
+  // --- Storage / Migration ---
+  const STORAGE_KEY = "calorieEntries";
+  const GOAL_KEY = "dailyGoalKcal";
+  let entries = [];
+
+  function migrate(record){
+    if (record && !("food" in record)) record.food = "";
+    if (record && !("carbs" in record)) record.carbs = 0;
+    if (record && !("sugar" in record)) record.sugar = 0;
+    if (record && "calories" in record && !("kcal" in record)) { record.kcal = record.calories; delete record.calories; }
+    return record;
+  }
+
+  try{
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    entries = raw.map(migrate);
+  }catch{ entries = []; }
+
+  // --- Elements ---
+  const dateInput = document.getElementById("dateInput");
+  const monthFilter = document.getElementById("monthFilter");
+  const foodInput = document.getElementById("foodInput");
+  const calInput = document.getElementById("calInput");
+  const carbInput = document.getElementById("carbInput");
+  const sugarInput = document.getElementById("sugarInput");
+  const tbody = document.getElementById("tableBody");
+
+  const sumCount = document.getElementById("sumCount");
+  const sumKcal = document.getElementById("sumKcal");
+  const sumCarb = document.getElementById("sumCarb");
+  const sumSugar = document.getElementById("sumSugar");
+  const avgKcal = document.getElementById("avgKcal");
+  const avgCarb = document.getElementById("avgCarb");
+  const avgSugar = document.getElementById("avgSugar");
+
+  const prevDayBtn = document.getElementById("prevDayBtn");
+  const nextDayBtn = document.getElementById("nextDayBtn");
+
+  // Goal elements
+  const goalInput = document.getElementById("goalInput");
+  const saveGoalBtn = document.getElementById("saveGoalBtn");
+  const resetGoalBtn = document.getElementById("resetGoalBtn");
+  const progressBar = document.getElementById("progressBar");
+  const progressTextLeft = document.getElementById("progressTextLeft");
+  const progressTextRight = document.getElementById("progressTextRight");
+
+  // --- Helpers ---
+  const today = new Date();
+  dateInput.valueAsDate = today;
+  monthFilter.value = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}`;
+
+  function monthKey(dStr){ return dStr ? dStr.slice(0,7) : ""; }
+
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); }
+
+  function cleanNumber(v){ const n = parseFloat(v); return isNaN(n) ? 0 : Math.max(0, n); }
+
+  function addEntry(){
+    const date = dateInput.value;
+    const food = (foodInput.value || "").trim();
+    const kcal = cleanNumber(calInput.value);
+    const carbs = cleanNumber(carbInput.value);
+    const sugar = cleanNumber(sugarInput.value);
+
+    if (!date){ alert("Bitte ein Datum wählen."); return; }
+    if (!food && kcal===0 && carbs===0 && sugar===0){
+      alert("Bitte mindestens eine Angabe machen (z. B. Speise oder Kalorien)."); return;
+    }
+
+    entries.push({ date, food, kcal, carbs, sugar });
+    save();
+    clearInputs();
+    render();
+  }
+
+  function clearInputs(){
+    foodInput.value = ""; calInput.value = ""; carbInput.value = ""; sugarInput.value = "";
+    dateInput.valueAsDate = new Date(dateInput.value);
+    foodInput.focus();
+  }
+
+  function deleteEntry(index){
+    if (!confirm("Eintrag löschen?")) return;
+    entries.splice(index,1); save(); render();
+  }
+
+  function resetAll(){
+    if (!confirm("Alle Daten dauerhaft löschen?")) return;
+    entries = []; save(); render();
+  }
+
+  function resetMonth(){
+    const key = monthFilter.value; if (!key) return;
+    if (!confirm(`Alle Einträge im Monat ${key} löschen?`)) return;
+    entries = entries.filter(e => monthKey(e.date) !== key); save(); render();
+  }
+
+  function exportCSV(){
+    const rows = [["Datum","Speise","Kalorien","Kohlenhydrate (g)","Zucker (g)"]];
+    entries.sort((a,b)=>a.date.localeCompare(b.date))
+      .forEach(e => rows.push([e.date, e.food.replace(/"/g,'""'), e.kcal, e.carbs, e.sugar]));
+    const csv = rows.map(r => r.map(v => `"${String(v)}"`).join(",")).join("\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "naehrwerte_export.csv";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  // --- Goal handling ---
+  function loadGoal(){ const g = parseInt(localStorage.getItem(GOAL_KEY)); return isNaN(g) ? 2000 : Math.max(0, g); }
+  function setGoal(val){
+    const g = Math.max(0, parseInt(val)||0);
+    localStorage.setItem(GOAL_KEY, String(g));
+    goalInput.value = g ? g : "";
+    renderProgress();
+  }
+
+  function calcDayKcal(dateStr){
+    return entries.filter(e=>e.date===dateStr).reduce((s,e)=>s+Number(e.kcal||0),0);
+  }
+
+  function renderProgress(){
+    const goal = loadGoal();
+    const d = dateInput.value;
+    const dayKcal = calcDayKcal(d);
+    const pctRaw = goal>0 ? (dayKcal/goal)*100 : 0;
+    const pct = Math.max(0, Math.min(100, pctRaw));
+
+    progressBar.style.width = `${pct}%`;
+    progressBar.classList.toggle("over", dayKcal>goal && goal>0);
+
+    progressTextLeft.textContent = `${dayKcal.toLocaleString("de-DE")} / ${goal.toLocaleString("de-DE")} kcal`;
+
+    let right = `${Math.round(pctRaw)}%`;
+    if (goal>0){
+      const diff = goal - dayKcal;
+      right += diff>=0 ? ` · Rest ${diff.toLocaleString("de-DE")} kcal` :
+                         ` · +${Math.abs(diff).toLocaleString("de-DE")} kcal über Ziel`;
+    }
+    progressTextRight.textContent = right;
+  }
+
+  // --- Render main ---
+  function render(){
+    const key = monthFilter.value;
+    const list = entries.filter(e => monthKey(e.date) === key).sort((a,b)=>b.date.localeCompare(a.date));
+
+    // Tabelle
+    tbody.innerHTML = "";
+    if (list.length === 0){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td colspan="6" class="empty">Keine Einträge im gewählten Monat.</td>`;
+      tbody.appendChild(tr);
+    } else {
+      list.forEach((e) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${e.date}</td>
+          <td>${e.food ? e.food : "<span style='color:#94a3b8'>—</span>"}</td>
+          <td class="t-right">${e.kcal}</td>
+          <td class="t-right">${e.carbs}</td>
+          <td class="t-right">${e.sugar}</td>
+          <td class="t-right"><button class="btn-muted" onclick="deleteEntry(${entries.indexOf(e)})">Löschen</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Summen/Ø
+    const totalKcal = list.reduce((s,e)=>s+Number(e.kcal||0),0);
+    const totalCarb = list.reduce((s,e)=>s+Number(e.carbs||0),0);
+    const totalSugar= list.reduce((s,e)=>s+Number(e.sugar||0),0);
+    const days = new Set(list.map(e=>e.date)).size || 0;
+
+    sumCount.textContent = String(list.length);
+    sumKcal.textContent  = String(totalKcal);
+    sumCarb.textContent  = String(totalCarb);
+    sumSugar.textContent = String(totalSugar);
+    avgKcal.textContent  = days ? Math.round(totalKcal/days) : 0;
+    avgCarb.textContent  = days ? Math.round(totalCarb/days) : 0;
+    avgSugar.textContent = days ? Math.round(totalSugar/days) : 0;
+
+    // Fortschritt (gewählter Tag)
+    renderProgress();
+  }
+
+  // --- Day navigation ---
+  function shiftDay(delta){
+    const d = new Date(dateInput.value || new Date());
+    d.setDate(d.getDate() + delta);
+    dateInput.valueAsDate = d;
+    renderProgress();
+  }
+
+  // --- Events ---
+  document.getElementById("addBtn").addEventListener("click", addEntry);
+  document.getElementById("resetAllBtn").addEventListener("click", resetAll);
+  document.getElementById("resetMonthBtn").addEventListener("click", resetMonth);
+  document.getElementById("exportBtn").addEventListener("click", exportCSV);
+  monthFilter.addEventListener("change", render);
+  dateInput.addEventListener("change", renderProgress);
+  prevDayBtn.addEventListener("click", ()=>shiftDay(-1));
+  nextDayBtn.addEventListener("click", ()=>shiftDay(1));
+
+  // Goal events
+  goalInput.value = loadGoal();
+  saveGoalBtn.addEventListener("click", ()=>setGoal(goalInput.value));
+  resetGoalBtn.addEventListener("click", ()=>setGoal(2000));
+  goalInput.addEventListener("keydown", (e)=>{ if(e.key==="Enter") setGoal(goalInput.value); });
+
+  // Enter zum Hinzufügen
+  [foodInput, calInput, carbInput, sugarInput].forEach(el => {
+    el.addEventListener("keydown", (e)=>{ if(e.key==="Enter") addEntry(); });
+  });
+
+  // Initial
+  render();
+</script>
+</body>
+</html>
